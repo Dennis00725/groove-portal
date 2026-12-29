@@ -1,0 +1,70 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: groove-service
+  title: Groove Node.js service
+  description: Create a new Groove microservice with Express, a /health endpoint and a catalog entry
+  tags: [nodejs, express, groove]
+spec:
+  owner: guests
+  type: service
+
+  # 1) The form the developer fills in
+  parameters:
+    - title: Service details
+      required: [name, description]
+      properties:
+        name:
+          title: Name
+          type: string
+          description: Lowercase with dashes, e.g. groove-playlists
+          pattern: '^[a-z0-9-]+$'
+        description:
+          title: Description
+          type: string
+          description: What does this service do?
+    - title: Where to put it
+      required: [repoUrl]
+      properties:
+        repoUrl:
+          title: Repository
+          type: string
+          ui:field: RepoUrlPicker
+          ui:options:
+            allowedHosts: [github.com]
+
+  # 2) What Backstage does after you click Create
+  steps:
+    - id: fetch
+      name: Copy the skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+
+    - id: publish
+      name: Create the GitHub repo
+      action: publish:github
+      input:
+        repoUrl: ${{ parameters.repoUrl }}
+        description: ${{ parameters.description }}
+        defaultBranch: main
+        repoVisibility: public
+
+    - id: register
+      name: Add it to the catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  # 3) Links shown when it's finished
+  output:
+    links:
+      - title: Repository
+        url: ${{ steps.publish.output.remoteUrl }}
+      - title: Open in catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}
